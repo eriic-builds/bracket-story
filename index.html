@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eric — From a Spreadsheet to a Platform</title>
+<meta name="description" content="A World Cup bracket challenge arrived as an Excel attachment. Six days later it was a live social platform with zero backend. The story, the workflow, and the receipts.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚽</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ─────────────────────────── GLOBAL ─────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+html,body{background:#0C0C0C}
+body{font-family:'Kanit',sans-serif;color:#D7E2EA;overflow-x:clip}
+a{color:inherit}
+::selection{background:#B600A8;color:#fff}
+:focus-visible{outline:2px solid #BBCCD7;outline-offset:3px;border-radius:4px}
+
+.grad-text{background:linear-gradient(180deg,#646973 0%,#BBCCD7 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+
+/* fade-in primitive (IntersectionObserver adds .in) */
+.fi{opacity:0;transform:translate(var(--fx,0),var(--fy,30px));transition:opacity .7s cubic-bezier(.25,.1,.25,1),transform .7s cubic-bezier(.25,.1,.25,1);transition-delay:var(--fd,0s)}
+.fi.in{opacity:1;transform:translate(0,0)}
+@media(prefers-reduced-motion:reduce){
+  .fi{opacity:1;transform:none;transition:none}
+  .mrow{transform:none!important}
+  .char{opacity:1!important}
+  .stack-card{transform:none!important}
+}
+
+/* ─────────────────────────── HERO ─────────────────────────── */
+.hero{height:100svh;min-height:600px;display:flex;flex-direction:column;overflow-x:clip;position:relative}
+.nav{display:flex;justify-content:space-between;align-items:center;padding:1.6rem 2.5rem 0;position:relative;z-index:20}
+@media(max-width:640px){.nav{padding:1.4rem 1.4rem 0}}
+.nav a{color:#D7E2EA;font-weight:500;text-transform:uppercase;letter-spacing:.08em;text-decoration:none;font-size:clamp(.78rem,1.4vw,1.15rem);transition:opacity .2s}
+.nav a:hover{opacity:.7}
+.nav .links{display:flex;gap:clamp(1rem,4vw,3.2rem)}
+
+.hero-h1-wrap{overflow:hidden;width:100%}
+.hero h1{font-size:15vw;font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:.96;white-space:nowrap;text-align:center;width:100%;margin-top:clamp(.5rem,3vh,2rem)}
+
+.hero-hook{text-align:center;padding:0 1.5rem;margin-top:clamp(.8rem,3vh,2rem)}
+.hero-hook .big{font-size:clamp(1.05rem,2.4vw,1.7rem);font-weight:600;color:#D7E2EA;max-width:820px;margin:0 auto;line-height:1.45}
+.hero-hook .big em{font-style:normal;background:linear-gradient(120deg,#B600A8,#BE4C00);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:800}
+.hero-hook .small{font-size:clamp(.8rem,1.5vw,1.05rem);font-weight:300;color:#8b93a3;margin-top:.7rem}
+
+.hero-bottom{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;padding:0 2.5rem 2.6rem;gap:1.5rem}
+@media(max-width:640px){.hero-bottom{padding:0 1.4rem 2rem}}
+.hero-bottom .blurb{font-weight:300;text-transform:uppercase;letter-spacing:.05em;line-height:1.45;font-size:clamp(.72rem,1.4vw,1.15rem);max-width:300px;color:#D7E2EA}
+.hero-bottom .blurb b{font-weight:600}
+
+/* magnetic gradient CTA (reference ContactButton) */
+.cta{display:inline-block;border-radius:999px;padding:clamp(.75rem,1.6vw,1.05rem) clamp(1.8rem,3.5vw,3rem);
+  background:linear-gradient(123deg,#18011F 7%,#B600A8 37%,#7621B0 72%,#BE4C00 100%);
+  box-shadow:0 4px 4px rgba(181,1,167,.25),4px 4px 12px #7721B1 inset;
+  outline:2px solid #fff;outline-offset:-3px;
+  color:#fff;font-weight:500;text-transform:uppercase;letter-spacing:.14em;text-decoration:none;
+  font-size:clamp(.7rem,1.3vw,1rem);white-space:nowrap;will-change:transform}
+.cta:hover{filter:brightness(1.12)}
+
+.scrollhint{position:absolute;bottom:.55rem;left:50%;transform:translateX(-50%);color:#565d6b;font-size:.72rem;letter-spacing:.28em;text-transform:uppercase;font-weight:300}
+
+/* ─────────────────────────── MARQUEE (real commits) ─────────────────────────── */
+.marquee{padding:clamp(5rem,12vh,10rem) 0 1rem;overflow:hidden}
+.mrow{display:flex;gap:.8rem;width:max-content;will-change:transform;margin-bottom:.8rem}
+.mtile{flex:0 0 auto;width:min(420px,78vw);background:#141419;border:1px solid #232330;border-radius:1rem;padding:1rem 1.25rem}
+.mtile .msg{font-size:.92rem;font-weight:500;color:#D7E2EA;line-height:1.4;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mtile .meta{font-size:.72rem;color:#5f6675;margin-top:.45rem;text-transform:uppercase;letter-spacing:.08em;font-weight:300}
+.mtile .meta b{color:#8b93a3;font-weight:600}
+.mcap{text-align:center;color:#565d6b;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;font-weight:300;padding:1.2rem 1rem 0}
+.mcap b{color:#BBCCD7;font-weight:600}
+
+/* ─────────────────────────── PAYOFF ─────────────────────────── */
+.payoff{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(2.2rem,6vh,4rem);padding:6rem 1.5rem;position:relative}
+.payoff h2{font-size:clamp(3rem,12vw,10rem);font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:.95;text-align:center}
+.payoff .reveal{max-width:640px;text-align:center;font-weight:500;font-size:clamp(1.05rem,2.1vw,1.4rem);line-height:1.75;color:#D7E2EA}
+.char{opacity:.14;transition:opacity .12s linear}
+.float{position:absolute;font-size:clamp(2.6rem,6vw,4.6rem);filter:drop-shadow(0 0 26px rgba(182,0,168,.35));user-select:none;pointer-events:none}
+.float.tl{top:6%;left:4%}
+.float.tr{top:6%;right:4%}
+.float.bl{bottom:9%;left:8%}
+.float.br{bottom:9%;right:8%}
+.payoff .factrow{display:flex;flex-wrap:wrap;gap:.7rem;justify-content:center}
+.fact{border:1px solid #2a2a38;background:#141419;border-radius:999px;padding:.5rem 1.2rem;font-size:.82rem;font-weight:500;color:#BBCCD7;letter-spacing:.04em}
+.fact b{color:#fff;font-weight:700}
+
+/* ─────────────────────────── STORY — sticky stacking acts ─────────────────────────── */
+.story{padding:clamp(4rem,10vh,8rem) clamp(1.1rem,4vw,2.5rem) 0;max-width:1200px;margin:0 auto}
+.story .headline{font-size:clamp(3rem,12vw,10rem);font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:.95;text-align:center;margin-bottom:clamp(2rem,8vh,5rem)}
+.stack-wrap{height:88vh;position:relative}
+.stack-card{position:sticky;background:#0C0C0C;border:2px solid #D7E2EA;border-radius:clamp(1.8rem,4vw,3.5rem);padding:clamp(1.3rem,3.5vw,2.6rem);will-change:transform;transform-origin:center top}
+.sc-top{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.4rem;margin-bottom:clamp(1rem,2.5vh,1.6rem)}
+.sc-num{font-size:clamp(3rem,9vw,7.5rem);font-weight:900;line-height:.9}
+.sc-meta{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.sc-cat{font-size:.72rem;text-transform:uppercase;letter-spacing:.2em;color:#7a8292;font-weight:500}
+.sc-name{font-size:clamp(1.3rem,3.4vw,2.5rem);font-weight:800;text-transform:uppercase;letter-spacing:-.01em;line-height:1.05}
+.sc-repo{margin-left:auto;border:2px solid #D7E2EA;border-radius:999px;padding:.6rem 1.5rem;font-size:clamp(.68rem,1.2vw,.9rem);font-weight:500;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;white-space:nowrap;transition:background .2s}
+.sc-repo:hover{background:rgba(215,226,234,.1)}
+.sc-body{display:grid;grid-template-columns:1.5fr 1fr;gap:clamp(1rem,2.5vw,2rem)}
+@media(max-width:760px){.sc-body{grid-template-columns:1fr}}
+.sc-story p{font-weight:300;font-size:clamp(.9rem,1.55vw,1.08rem);line-height:1.7;color:#aeb6c4;margin-bottom:.8rem}
+.sc-story p b{color:#fff;font-weight:600}
+.sc-story .ep{font-style:italic;color:#BBCCD7;font-weight:500;font-size:clamp(.95rem,1.7vw,1.15rem);margin-bottom:1rem}
+.sc-side{display:flex;flex-direction:column;gap:.7rem}
+.chipbox{background:#141419;border:1px solid #232330;border-radius:1.1rem;padding:.9rem 1.1rem}
+.chipbox .cb-t{font-size:.68rem;text-transform:uppercase;letter-spacing:.18em;color:#5f6675;font-weight:600;margin-bottom:.35rem}
+.chipbox .cb-b{font-size:.86rem;color:#D7E2EA;font-weight:400;line-height:1.5}
+.chipbox .cb-b code{font-family:ui-monospace,Menlo,monospace;font-size:.8em;color:#2fd6b0;background:#0C0C0C;border:1px solid #232330;border-radius:5px;padding:1px 6px;word-break:break-all}
+.chipbox.proof{border-color:rgba(47,214,176,.4)}
+.chipbox.proof .cb-t{color:#2fd6b0}
+
+/* ─────────────────────────── WORKFLOW (white section) ─────────────────────────── */
+.workflow{background:#fff;color:#0C0C0C;border-radius:clamp(2.2rem,5vw,3.8rem) clamp(2.2rem,5vw,3.8rem) 0 0;padding:clamp(4.5rem,11vh,8rem) clamp(1.2rem,4.5vw,2.6rem);position:relative;z-index:5;margin-top:clamp(4rem,10vh,7rem)}
+.workflow .inner{max-width:1000px;margin:0 auto}
+.workflow h2{font-size:clamp(2.6rem,11vw,9rem);font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:.95;text-align:center;margin-bottom:clamp(1rem,3vh,2rem)}
+.workflow .lede{max-width:640px;margin:0 auto clamp(2.5rem,7vh,4.5rem);text-align:center;font-weight:400;font-size:clamp(.95rem,1.8vw,1.2rem);line-height:1.7;color:rgba(12,12,12,.72)}
+.workflow .lede b{font-weight:700;color:#0C0C0C}
+.witem{display:flex;gap:clamp(1.2rem,4vw,3rem);align-items:baseline;padding:clamp(1.8rem,4.5vh,3rem) 0;border-bottom:1px solid rgba(12,12,12,.15)}
+.witem:first-of-type{border-top:1px solid rgba(12,12,12,.15)}
+.witem .wnum{font-weight:900;font-size:clamp(2.6rem,9vw,8rem);line-height:.9;flex:0 0 auto}
+.witem .wname{font-weight:500;text-transform:uppercase;font-size:clamp(1rem,2.2vw,2rem);letter-spacing:.01em;margin-bottom:.35rem}
+.witem .wdesc{font-weight:300;line-height:1.65;max-width:640px;font-size:clamp(.85rem,1.6vw,1.2rem);opacity:.6}
+.pipeline{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.6rem;margin:clamp(2.5rem,6vh,4rem) 0 1rem;font-size:clamp(.72rem,1.35vw,.95rem)}
+.pipeline .pn{background:#0C0C0C;color:#fff;border-radius:999px;padding:.55rem 1.25rem;font-weight:500;letter-spacing:.03em}
+.pipeline .pa{color:rgba(12,12,12,.4);font-weight:600}
+.pipeline .pn.hi{background:linear-gradient(123deg,#B600A8,#7621B0)}
+.pipecap{text-align:center;font-size:clamp(.8rem,1.5vw,1rem);color:rgba(12,12,12,.6);max-width:620px;margin:0 auto;font-weight:400;line-height:1.65}
+.pipecap b{color:#0C0C0C;font-weight:700}
+.council{margin-top:clamp(2.5rem,6vh,4rem);text-align:center}
+.council .ct{font-size:.72rem;text-transform:uppercase;letter-spacing:.24em;font-weight:600;color:rgba(12,12,12,.45);margin-bottom:.9rem}
+.council .chips{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
+.council .chip{border:1px solid rgba(12,12,12,.25);border-radius:999px;padding:.42rem 1.1rem;font-size:.8rem;font-weight:500;color:rgba(12,12,12,.75)}
+.council .cc{margin-top:.9rem;font-size:.84rem;color:rgba(12,12,12,.55);font-weight:300;max-width:560px;margin-left:auto;margin-right:auto;line-height:1.6}
+
+/* ─────────────────────────── WALLS ─────────────────────────── */
+.walls{background:#0C0C0C;border-radius:clamp(2.2rem,5vw,3.8rem) clamp(2.2rem,5vw,3.8rem) 0 0;margin-top:-3.2rem;position:relative;z-index:6;padding:clamp(4.5rem,11vh,8rem) clamp(1.2rem,4.5vw,2.6rem) clamp(3rem,7vh,5rem)}
+.walls .inner{max-width:900px;margin:0 auto}
+.walls h2{font-size:clamp(2.6rem,11vw,9rem);font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:.95;text-align:center;margin-bottom:.8rem}
+.walls .lede{text-align:center;color:#8b93a3;font-weight:300;font-size:clamp(.95rem,1.8vw,1.2rem);max-width:560px;margin:0 auto clamp(2.5rem,6vh,4rem);font-style:italic}
+.wall{display:flex;gap:clamp(1rem,3vw,2rem);padding:clamp(1.4rem,3.5vh,2.2rem) 0;border-bottom:1px solid #1e1e2a;align-items:baseline}
+.wall .wx{flex:0 0 auto;font-weight:900;font-size:clamp(1.3rem,3vw,2.2rem);color:#ff6b6b;line-height:1}
+.wall h3{font-size:clamp(1rem,2vw,1.35rem);font-weight:700;margin-bottom:.3rem;color:#D7E2EA}
+.wall p{font-weight:300;font-size:clamp(.85rem,1.55vw,1.05rem);line-height:1.65;color:#8b93a3}
+.wall p b{color:#BBCCD7;font-weight:600}
+.wall .lesson{color:#2fd6b0;font-weight:500;font-style:italic}
+
+/* evaluator spotlight */
+.spot{margin:clamp(2.5rem,6vh,4rem) auto 0;max-width:760px;background:linear-gradient(135deg,rgba(182,0,168,.12),rgba(118,33,176,.1));border:1px solid rgba(182,0,168,.4);border-radius:1.6rem;padding:clamp(1.4rem,3.5vw,2.2rem)}
+.spot .st{font-size:.7rem;text-transform:uppercase;letter-spacing:.22em;font-weight:700;color:#e08fd8;margin-bottom:.7rem}
+.spot p{font-weight:300;font-size:clamp(.9rem,1.65vw,1.1rem);line-height:1.7;color:#c9d2de}
+.spot p b{color:#fff;font-weight:600}
+
+/* limits */
+.limits{max-width:760px;margin:clamp(2.5rem,6vh,4rem) auto 0;text-align:center}
+.limits .lt{font-size:.7rem;text-transform:uppercase;letter-spacing:.22em;font-weight:600;color:#5f6675;margin-bottom:.8rem}
+.limits p{font-weight:300;font-size:clamp(.88rem,1.6vw,1.05rem);line-height:1.7;color:#8b93a3}
+.limits p b{color:#BBCCD7;font-weight:600}
+
+/* ─────────────────────────── CLOSING ─────────────────────────── */
+.closing{min-height:88svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(1.6rem,4vh,2.6rem);padding:5rem 1.4rem 4rem;text-align:center}
+.closing h2{font-size:clamp(2.4rem,9.5vw,8rem);font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:1}
+.closing .sub{max-width:600px;font-weight:300;font-size:clamp(.95rem,1.8vw,1.25rem);line-height:1.7;color:#8b93a3}
+.closing .sub b{color:#D7E2EA;font-weight:600}
+.receipts{display:flex;flex-wrap:wrap;gap:.7rem;justify-content:center;margin-top:.6rem}
+.receipt{border:1px solid #2a2a38;background:#141419;border-radius:1rem;padding:.85rem 1.3rem;text-decoration:none;text-align:left;transition:border-color .2s,transform .2s}
+.receipt:hover{border-color:#BBCCD7;transform:translateY(-2px)}
+.receipt .rn{font-size:.86rem;font-weight:600;color:#D7E2EA}
+.receipt .rd{font-size:.72rem;color:#5f6675;font-weight:300;margin-top:.15rem}
+footer{text-align:center;padding:0 1.4rem 3rem;color:#454b58;font-size:.76rem;font-weight:300;letter-spacing:.04em;line-height:2}
+footer a{color:#6a7284}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ HERO ═══════════════ -->
+<header class="hero">
+  <nav class="nav fi" style="--fy:-20px">
+    <div class="links">
+      <a href="#story">Story</a><a href="#workflow">Workflow</a><a href="#walls">Walls</a><a href="#proof">Proof</a>
+    </div>
+    <a href="https://eriic-builds.github.io/sled-mywcbracket/" target="_blank" rel="noopener">Live&nbsp;App&nbsp;↗</a>
+  </nav>
+
+  <div class="hero-h1-wrap"><h1 class="grad-text fi" style="--fd:.15s;--fy:40px">Hi, i&rsquo;m Eric</h1></div>
+
+  <div class="hero-hook fi" style="--fd:.35s">
+    <p class="big">A leader in my org started a World Cup pool with an <em>Excel attachment</em>.<br>
+    Six days later, he was asking to share <em>my platform</em> with everyone.</p>
+    <p class="small">Three public repos · ~190 commits · zero backend · zero dollars · one builder</p>
+  </div>
+
+  <div class="hero-bottom">
+    <p class="blurb fi" style="--fd:.5s;--fy:20px"><b>Cloud Solution Architect @ Microsoft.</b> I help people make progress with AI — this is what it looks like when I point that at myself.</p>
+    <a class="cta magnet fi" style="--fd:.6s;--fy:20px" href="#payoff">Start the story</a>
+  </div>
+  <div class="scrollhint">scroll</div>
+</header>
+
+<!-- ═══════════════ MARQUEE — real commit history ═══════════════ -->
+<section class="marquee" id="marquee" aria-label="Real commit messages from the build">
+  <div class="mrow" id="mrow1"></div>
+  <div class="mrow" id="mrow2"></div>
+  <p class="mcap">real commits · <b>july 2–8, 2026</b> · the entire process is public, including the mistakes</p>
+</section>
+
+<!-- ═══════════════ PAYOFF — the last thing first ═══════════════ -->
+<section class="payoff" id="payoff">
+  <span class="float tl fi" style="--fx:-80px;--fy:0">⚽</span>
+  <span class="float tr fi" style="--fx:80px;--fy:0;--fd:.15s">🏆</span>
+  <span class="float bl fi" style="--fx:-80px;--fy:0;--fd:.25s">🔗</span>
+  <span class="float br fi" style="--fx:80px;--fy:0;--fd:.3s">📊</span>
+
+  <h2 class="grad-text fi">The Payoff</h2>
+
+  <p class="reveal" id="reveal">A coworker taps a link I texted them. No login. No install. Their screen fills with a live-scoring World Cup dashboard — and one button: “Add to my leaderboard.” They tap it. We’re now ranked against each other, and every finished match reshuffles the standings on its own. There is no server. There is no database. Nobody’s name exists anywhere they didn’t put it. Total running cost: zero, forever.</p>
+
+  <div class="factrow fi" style="--fd:.1s">
+    <span class="fact"><b>0</b> servers</span>
+    <span class="fact"><b>$0</b>/month, permanently</span>
+    <span class="fact">results sync <b>3×/day</b>, unattended</span>
+    <span class="fact"><b>7</b> test suites on every push</span>
+    <span class="fact">privacy by <b>physics</b>, not policy</span>
+  </div>
+</section>
+
+<!-- ═══════════════ STORY — three acts, sticky stack ═══════════════ -->
+<section class="story" id="story">
+  <h2 class="headline grad-text fi">Three Acts</h2>
+
+  <div id="stackzone">
+  <!-- ACT 1 -->
+  <div class="stack-wrap">
+    <article class="stack-card" data-i="0">
+      <div class="sc-top">
+        <div class="sc-num grad-text">01</div>
+        <div class="sc-meta">
+          <span class="sc-cat">Act one · design → system</span>
+          <span class="sc-name">The Machine</span>
+        </div>
+        <a class="sc-repo" href="https://github.com/eriic-builds/wc26-bracket" target="_blank" rel="noopener">View repo</a>
+      </div>
+      <div class="sc-body">
+        <div class="sc-story">
+          <p class="ep">“Every big build starts as a small annoyance.”</p>
+          <p>The bracket challenge arrived as a spreadsheet, and all I could see was the dashboard it wanted to be. I designed it first — <b>glassmorphism, KPI cards, a bracket map</b> that overlays reality onto your predictions — in Microsoft Cowork, and packaged the design as a <b>markdown build kit</b> others could hand to an AI. Version 6, then 7. My first accidental lesson: <b>the spec is the product</b>.</p>
+          <p>Then the long-postponed move: GitHub. With Copilot, one hardcoded HTML file became an architecture — <b>data extracted to JSON, a Python generator, a sync engine, and a GitHub Action</b> pulling FIFA results three times a day, committing, and redeploying. I closed my laptop; the dashboard kept itself current. I hadn't made a page. I'd built a machine.</p>
+        </div>
+        <div class="sc-side">
+          <div class="chipbox proof"><div class="cb-t">✓ How I know it works</div><div class="cb-b">Sync failures auto-file a GitHub issue with the run link — the machine reports its own outages.</div></div>
+          <div class="chipbox"><div class="cb-t">Learned by doing</div><div class="cb-b">git · commits · workflows · CI · Pages deploys — 125 commits in six days, all public.</div></div>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <!-- ACT 2 -->
+  <div class="stack-wrap">
+    <article class="stack-card" data-i="1">
+      <div class="sc-top">
+        <div class="sc-num grad-text">02</div>
+        <div class="sc-meta">
+          <span class="sc-cat">Act two · instructions → product</span>
+          <span class="sc-name">The Product</span>
+        </div>
+        <a class="sc-repo" href="https://github.com/eriic-builds/my-wc26-bracket" target="_blank" rel="noopener">View repo</a>
+      </div>
+      <div class="sc-body">
+        <div class="sc-story">
+          <p class="ep">“Ship the product, not the instructions.”</p>
+          <p>I shared my build kit, proud of it — and watched <b>nobody use it</b>. Repo setup, scripts, deploys: the person I sent it to was never going to do all that. A month earlier, neither would I. The sting lasted an hour; the reframe lasted the rest of the project: <b>drop in your Excel, and your dashboard just appears</b>.</p>
+          <p>That meant everything the Python generator did on my machine had to happen in a visitor's browser. The entire render engine was ported to client-side JavaScript — parse, validate, score, draw — and for anyone without a spreadsheet, an <b>interactive tap-the-winners builder</b>. Their file never leaves their device.</p>
+        </div>
+        <div class="sc-side">
+          <div class="chipbox proof"><div class="cb-t">✓ How I know it works</div><div class="cb-b">A <b>golden test</b> proves the JS engine's output is <b>byte-identical</b> to the Python original — not “looks right,” <em>identical</em>. It has caught real regressions since.</div></div>
+          <div class="chipbox"><div class="cb-t">The reframe</div><div class="cb-b">Friction isn't bad instructions. It's the existence of instructions.</div></div>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <!-- ACT 3 -->
+  <div class="stack-wrap">
+    <article class="stack-card" data-i="2">
+      <div class="sc-top">
+        <div class="sc-num grad-text">03</div>
+        <div class="sc-meta">
+          <span class="sc-cat">Act three · product → platform</span>
+          <span class="sc-name">The Platform</span>
+        </div>
+        <a class="sc-repo" href="https://github.com/eriic-builds/sled-mywcbracket" target="_blank" rel="noopener">View repo</a>
+      </div>
+      <div class="sc-body">
+        <div class="sc-story">
+          <p class="ep">“The URL is the database.”</p>
+          <p>Brackets are a social game — but every obvious way to add “compare with friends” meant a backend: accounts, bills, and a central place where <b>my coworkers' real names would live</b>. Dealbreaker. The question that unlocked it: could the share link itself <em>carry</em> the bracket?</p>
+          <p>It can. A bracket is 31 win/lose bits plus a name and tiebreaker — about 140 characters riding in the URL fragment. And browsers <b>never send the fragment to any server</b>. Not to GitHub, not to anyone. The privacy isn't a policy I wrote; <b>it's how HTTP works</b>. Add a link to your leaderboard and it stores in <em>your</em> browser. Five staged plans — share links, the add loop, standings, diffs, hardening — each shipped and verified before the next began.</p>
+        </div>
+        <div class="sc-side">
+          <div class="chipbox proof"><div class="cb-t">✓ How I know it works</div><div class="cb-b"><b>500-bracket fuzz test</b> on the encoder · leaderboard math is test-tied to the dashboard's · 7 suites green in CI on every push.</div></div>
+          <div class="chipbox"><div class="cb-t">A decision, not an omission</div><div class="cb-b">No “re-share someone else's bracket” feature — re-broadcasting a coworker's picks without consent is exactly the leak this design exists to prevent. Documented in the spec.</div></div>
+        </div>
+      </div>
+    </article>
+  </div>
+  </div>
+</section>
+
+<!-- ═══════════════ WORKFLOW (white) ═══════════════ -->
+<section class="workflow" id="workflow">
+  <div class="inner">
+    <h2 class="fi">How I Work</h2>
+    <p class="lede fi">Act three is where the workflow leveled up. The people shipping seriously with AI don't prompt — <b>they brief</b>. Before any code, I write four things down. Every miss I've had traced back to skipping one of them.</p>
+
+    <div class="witem fi"><div class="wnum">G</div><div><div class="wname">Goal</div><div class="wdesc">The outcome, stated so sharply you'd know if you missed it. "Compare brackets with coworkers" is a wish. "One tap from a texted link to a ranked leaderboard, $0, no names exposed" is a goal.</div></div></div>
+    <div class="witem fi"><div class="wnum">C</div><div><div class="wname">Context</div><div class="wdesc">Constraints, users, history. Free forever wasn't a preference — it was load-bearing. So was privacy for people who never asked to be in a database.</div></div></div>
+    <div class="witem fi"><div class="wnum">S</div><div><div class="wname">Source</div><div class="wdesc">The ground truth to build from — existing repos, live data, prior art. AI with sources produces engineering; AI without them produces vibes.</div></div></div>
+    <div class="witem fi"><div class="wnum">E</div><div><div class="wname">Expectations</div><div class="wdesc">What done looks like, verifiably, before any code exists. Acceptance criteria turn "looks good to me" into "the test passes."</div></div></div>
+
+    <div class="pipeline fi">
+      <span class="pn">I write the brief</span><span class="pa">→</span>
+      <span class="pn hi">frontier model plans</span><span class="pa">→</span>
+      <span class="pn">I review &amp; adjust</span><span class="pa">→</span>
+      <span class="pn">right-sized models execute</span><span class="pa">→</span>
+      <span class="pn hi">frontier model reviews</span><span class="pa">→</span>
+      <span class="pn">I approve the stage</span>
+    </div>
+    <p class="pipecap fi">The economics matter: the <b>expensive model thinks twice</b> — once planning, once reviewing — and cheaper models do the high-volume typing in between. Matching model capability to task difficulty is the same cost-latency-quality tradeoff I work through with customers. My job in the loop moved up a level: <b>direction, drift-catching, judgment.</b></p>
+
+    <div class="council fi">
+      <div class="ct">The Technical Taste Council</div>
+      <div class="chips">
+        <span class="chip">Karpathy — simplest thing that works</span>
+        <span class="chip">Hanselman — name it for the next human</span>
+        <span class="chip">Russinovich — know what's underneath</span>
+        <span class="chip">Willison — verify, don't trust</span>
+        <span class="chip">Naval — does it earn its complexity?</span>
+        <span class="chip">Grove — the spec is the artifact</span>
+        <span class="chip">Yegge — small reviewable increments</span>
+        <span class="chip">Litt — keep it modifiable by me</span>
+      </div>
+      <p class="cc">I'm not a developer by trade; my honest gap was never syntax — it was <em>taste</em>. So I wrote a council of named voices into the repo's instructions, each owning a domain of judgment, and the AI channels them on every non-trivial call.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ WALLS ═══════════════ -->
+<section class="walls" id="walls">
+  <div class="inner">
+    <h2 class="grad-text fi">The Walls</h2>
+    <p class="lede fi">The bugs you hit yourself are the lessons you keep.</p>
+
+    <div class="wall fi"><div class="wx">✕</div><div><h3>GitHub Pages refused to deploy</h3><p>The workflow could <b>configure</b> a Pages site but not <b>create</b> one — a token-permission subtlety no tutorial mentions. One manual API call, re-run, green. <span class="lesson">When automation fails, suspect what the token may do before what the code does.</span></p></div></div>
+
+    <div class="wall fi"><div class="wx">✕</div><div><h3>My own bot pushed against me</h3><p>Mid-session, the results sync committed fresh match data and my push bounced. Rebase, re-test, push. <span class="lesson">Once you build automation, you're collaborating with it. Plan for your robot coworker.</span></p></div></div>
+
+    <div class="wall fi"><div class="wx">✕</div><div><h3>My tests were a countdown, not a safety net</h3><p>The golden test read the live results file — which the bot rewrites three times a day. Passing today, guaranteed to fail tomorrow. Froze a snapshot of the inputs. <span class="lesson">A test that depends on moving data isn't a test. It's a scheduled outage.</span></p></div></div>
+
+    <div class="wall fi"><div class="wx">✕</div><div><h3>The demo silently deleted user edits</h3><p>Opening the demo bracket wiped your what-if edits — a quiet destroyer that unit tests missed and a real click-through caught. Stash before preview, restore after. <span class="lesson">Test the walk a human actually takes, not just the functions.</span></p></div></div>
+
+    <div class="wall fi"><div class="wx">✕</div><div><h3>Eight blank cells in the bracket map</h3><p>If your picks all busted early, the "actual path" view went blank — the code derived reality by walking <em>your predictions</em>, which dead-end when they die. Rebuilt to read each slot from real results; reproduced the worst case first, then pinned it with five new tests. <span class="lesson">Reproduce before you fix. Pin the fix so it can't quietly return.</span></p></div></div>
+
+    <div class="spot fi">
+      <div class="st">The moment that changed how I review</div>
+      <p>During a verification pass, a screenshot showed the app in a broken state. Instead of accepting it, I had the model query the <b>actual DOM and localStorage</b> — which showed everything correct. The screenshot was stale; the pixels were lying and the state was truthful. <b>I overruled the evidence that looked most convincing with the evidence that was most reliable.</b> That's the review skill this whole workflow depends on — and it transfers to every AI system I help anyone deploy.</p>
+    </div>
+
+    <div class="limits fi">
+      <div class="lt">Limits I know about — on purpose</div>
+      <p>A share link can't be revoked — <b>the link is the data</b>, so prevention (aliases) beats revocation, and the spec records the one feature that would ever justify a backend. Brackets are device-bound; no cross-device sync. Each is a <b>documented tradeoff</b>, not a surprise waiting in an issue tracker. And I'm still learning — all three repos are public, commit by commit, precisely so the process can be inspected. If you see something I should've done differently, <b>I want to hear it</b>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ CLOSING ═══════════════ -->
+<section class="closing" id="proof">
+  <h2 class="grad-text fi">Set a vision.<br>Understand the outcome.<br>Build.</h2>
+  <p class="sub fi">Six days from a spreadsheet to a platform — not because the tools did it for me, but because they removed everything between the idea and the work. <b>The constraint isn't technical skill anymore. It's knowing, clearly, what you want to exist.</b></p>
+  <a class="cta magnet fi" href="https://eriic-builds.github.io/sled-mywcbracket/" target="_blank" rel="noopener">Open the live app</a>
+
+  <div class="receipts fi">
+    <a class="receipt" href="https://github.com/eriic-builds/wc26-bracket" target="_blank" rel="noopener"><div class="rn">wc26-bracket</div><div class="rd">Act 1 · the machine that builds itself</div></a>
+    <a class="receipt" href="https://github.com/eriic-builds/my-wc26-bracket" target="_blank" rel="noopener"><div class="rn">my-wc26-bracket</div><div class="rd">Act 2 · drop your Excel, get your dashboard</div></a>
+    <a class="receipt" href="https://github.com/eriic-builds/sled-mywcbracket" target="_blank" rel="noopener"><div class="rn">sled-mywcbracket</div><div class="rd">Act 3 · the social layer, zero backend</div></a>
+  </div>
+</section>
+
+<footer>
+  Eric Lam · built July 2–8, 2026, mid-tournament<br>
+  this page: one HTML file, vanilla JS, no build step — <a href="https://github.com/eriic-builds/bracket-story">view source is the whole stack</a>
+</footer>
+
+<script>
+/* ───────── fade-in on view ───────── */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '50px', threshold: 0 });
+document.querySelectorAll('.fi').forEach(el => io.observe(el));
+
+/* ───────── marquee: real commits, scroll-driven ───────── */
+const R1 = [
+  ["chore: scaffold repo (input/, docs/, scripts/, workflows)","wc26-bracket · jul 2"],
+  ["feat: build dashboard from picks + kit; generate docs/index.html","wc26-bracket · jul 2"],
+  ["feat: Phase 2 auto-sync results from the web (GitHub Action)","wc26-bracket · jul 2"],
+  ["chore: schedule sync after match blocks instead of hourly","wc26-bracket · jul 2"],
+  ["fix(sync): recover level score + pens note for shootout games","wc26-bracket · jul 2"],
+  ["feat(ui): 'last refreshed' indicator + side-nav rail with scrollspy","wc26-bracket · jul 2"],
+  ["docs(kit): bump build kit to v7 — a shareable Cowork prompt","wc26-bracket · jul 2"],
+  ["docs: add exact from-zero replication guide","wc26-bracket · jul 3"],
+  ["Add in-page 'Report an issue' form (prefilled, no backend)","wc26-bracket · jul 7"],
+  ["feat: footer credit 'Built With Cowork — Imagined by Eric Lam'","wc26-bracket · jul 2"],
+  ["Scoring card: show earned points per round + total","my-wc26-bracket · jul 7"]
+];
+const R2 = [
+  ["Bring Your Own Bracket — client-side fan viewer","my-wc26-bracket · jul 7"],
+  ["Interactive bracket builder (no Excel needed) + clearer save UX","my-wc26-bracket · jul 7"],
+  ["Bracket map: grey out my out-picks consistently in every round","my-wc26-bracket · jul 7"],
+  ["share.js: encode 31 picks + alias into the URL fragment","sled-mywcbracket · jul 7"],
+  ["compare.js: local leaderboard — rank, diff, rename, remove","sled-mywcbracket · jul 7"],
+  ["tests: freeze golden inputs so the daily sync can't break CI","sled-mywcbracket · jul 7"],
+  ["Rebuild actual-path bracket map: read slots from real results","sled-mywcbracket · jul 8"],
+  ["ui: pin 🏠 Home to the left — never deletes anything","sled-mywcbracket · jul 8"],
+  ["feat: show all times in the viewer's local timezone","sled-mywcbracket · jul 8"],
+  ["docs: clarify data storage with a plain-language table","sled-mywcbracket · jul 8"],
+  ["chore: auto-sync World Cup results","the bot · 3×/day, forever"]
+];
+function fillRow(el, data) {
+  let h = "";
+  for (let k = 0; k < 3; k++) for (const [m, meta] of data)
+    h += `<div class="mtile"><div class="msg">${m}</div><div class="meta"><b>${meta}</b></div></div>`;
+  el.innerHTML = h;
+}
+const m1 = document.getElementById('mrow1'), m2 = document.getElementById('mrow2');
+fillRow(m1, R1); fillRow(m2, R2);
+const mq = document.getElementById('marquee');
+let mticking = false;
+function mq_update() {
+  const t = mq.offsetTop, off = (window.scrollY - t + innerHeight) * 0.3;
+  m1.style.transform = `translateX(${off - 900}px)`;
+  m2.style.transform = `translateX(${-(off - 900) - m2.scrollWidth / 3}px)`;
+  mticking = false;
+}
+addEventListener('scroll', () => { if (!mticking) { mticking = true; requestAnimationFrame(mq_update); } }, { passive: true });
+mq_update();
+
+/* ───────── character scroll-reveal ───────── */
+const rev = document.getElementById('reveal');
+const chars = [...rev.textContent];
+rev.innerHTML = chars.map(c => c === ' ' ? ' ' : `<span class="char">${c}</span>`).join('');
+const spans = rev.querySelectorAll('.char');
+let rticking = false;
+function rev_update() {
+  const r = rev.getBoundingClientRect();
+  // progress 0→1 as the paragraph travels from 80% viewport height to 35%
+  const p = Math.min(1, Math.max(0, (innerHeight * 0.8 - r.top) / (innerHeight * 0.45)));
+  const n = Math.floor(p * spans.length * 1.15);
+  spans.forEach((s, i) => s.style.opacity = i < n ? 1 : 0.14);
+  rticking = false;
+}
+addEventListener('scroll', () => { if (!rticking) { rticking = true; requestAnimationFrame(rev_update); } }, { passive: true });
+rev_update();
+
+/* ───────── sticky stacking act cards ───────── */
+const wraps = [...document.querySelectorAll('.stack-wrap')];
+const cards = [...document.querySelectorAll('.stack-card')];
+const N = cards.length, STICK = 96;
+cards.forEach((c, i) => { c.style.top = (STICK + i * 28) + 'px'; });
+const zone = document.getElementById('stackzone');
+let sticking = false;
+function stack_update() {
+  const zr = zone.getBoundingClientRect();
+  const total = zr.height - innerHeight;
+  const P = Math.min(1, Math.max(0, -zr.top / Math.max(1, total)));
+  cards.forEach((c, i) => {
+    const target = 1 - (N - 1 - i) * 0.05;
+    const start = i / N;
+    const t = Math.min(1, Math.max(0, (P - start) / (1 - start)));
+    c.style.transform = `scale(${1 - (1 - target) * t})`;
+  });
+  sticking = false;
+}
+addEventListener('scroll', () => { if (!sticking) { sticking = true; requestAnimationFrame(stack_update); } }, { passive: true });
+stack_update();
+
+/* ───────── magnetic buttons ───────── */
+if (matchMedia('(pointer:fine)').matches && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  document.querySelectorAll('.magnet').forEach(btn => {
+    const PAD = 120, STR = 3;
+    addEventListener('mousemove', e => {
+      const r = btn.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const dx = e.clientX - cx, dy = e.clientY - cy;
+      if (Math.abs(dx) < r.width / 2 + PAD && Math.abs(dy) < r.height / 2 + PAD) {
+        btn.style.transition = 'transform .3s ease-out';
+        btn.style.transform = `translate3d(${dx / STR}px,${dy / STR}px,0)`;
+      } else if (btn.style.transform !== '') {
+        btn.style.transition = 'transform .6s ease-in-out';
+        btn.style.transform = '';
+      }
+    }, { passive: true });
+  });
+}
+</script>
+</body>
+</html>
