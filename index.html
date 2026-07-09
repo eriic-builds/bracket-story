@@ -1,264 +1,225 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eric Lam — From a spreadsheet, to a platform</title>
-<meta name="description" content="A World Cup pool arrived as an Excel attachment. Six days later it was a live platform. A quiet build journal.">
+<meta name="description" content="A World Cup pool arrived as an Excel attachment. Six days later it was a live, zero-backend platform. The build story — in the app's own colors.">
+<meta property="og:title" content="From a spreadsheet, to a platform">
+<meta property="og:description" content="Six days, three iterations, zero backend. A build story.">
+<meta property="og:image" content="assets/hero.jpg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚽</text></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
-@font-face{font-family:'PP Neue Montreal';src:url('https://assets.website-files.com/6009ec8cda7f305645c9d91b/60176f9bb43e36419997ecfe_PPNeueMontreal-Book.otf') format('opentype');font-weight:400;font-display:swap}
-@font-face{font-family:'PP Neue Montreal';src:url('https://assets.website-files.com/6009ec8cda7f305645c9d91b/60176f9b39c5673e51a86f5a_PPNeueMontreal-Medium.otf') format('opentype');font-weight:500;font-display:swap}
-
+/* ── sled-mywcbracket design tokens (dark theme, verbatim) ── */
 :root{
-  --ink:#051A24; --ink2:#0D212C; --muted:#273C46; --lite:#F6FCFF; --lite2:#E0EBF0;
-  --shadow-pri:0 1px 2px 0 rgba(5,26,36,.1),0 4px 4px 0 rgba(5,26,36,.09),0 9px 6px 0 rgba(5,26,36,.05),0 17px 7px 0 rgba(5,26,36,.01),0 26px 7px 0 rgba(5,26,36,0),inset 0 2px 8px 0 rgba(255,255,255,.5);
-  --shadow-sec:0 0 0 .5px rgba(0,0,0,.05),0 4px 30px rgba(0,0,0,.08);
-  --shadow-card:0 4px 16px rgba(0,0,0,.08);
+  --blue:#0097F4;--purple:#CB85FF;--pink:#FF32A3;--orange:#FFA200;--yellow:#FFCE20;--green:#9BC72A;--teal:#00B291;--red:#E5484D;
+  --grad:linear-gradient(120deg,#0097F4,#00B291);
+  --bg:#141317;--panel:#1c1b21;--text:#FFF;--text2:#F4F7EE;--muted:#9aa2ad;
+  --border:rgba(255,255,255,.10);--border2:rgba(255,255,255,.16);
+  --glass:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.028));
+  --shadow:0 10px 30px rgba(0,0,0,.45);--hover:rgba(255,255,255,.05);
+  --gold:#FFCE20;--gold-ink:#FFCE20;--win-ink:#4fd8bf;--lose-ink:#f2757a;
+  --g1:rgba(0,151,244,.22);--g2:rgba(0,178,145,.16);--g3:rgba(0,178,145,.16);
+  --radius:18px;--radius-sm:12px;
+  --fstack:"Segoe UI","Segoe Sans Display",system-ui,-apple-system,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:#fff;color:var(--ink);font-family:'PP Neue Montreal',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-weight:400;overflow-x:clip}
-.serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400}
-.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+body{font-family:var(--fstack);font-size:16px;line-height:1.5;color:var(--text);background:var(--bg);
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;position:relative;min-height:100vh}
+/* sled's ambient radial glow */
+body::before{content:"";position:fixed;inset:-20% -10% auto -10%;height:80vh;z-index:0;pointer-events:none;
+  background:radial-gradient(closest-side,var(--g1),transparent) -8% -12%/55% 90% no-repeat,
+    radial-gradient(closest-side,var(--g2),transparent) 108% -8%/55% 85% no-repeat,
+    radial-gradient(closest-side,var(--g3),transparent) 60% 120%/60% 80% no-repeat;filter:blur(6px)}
 a{color:inherit}
-::selection{background:var(--ink);color:#fff}
-:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
+::selection{background:var(--blue);color:#fff}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:8px}
+.g{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.gold{color:var(--gold)}
+.glass{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.orb{width:30px;height:30px;border-radius:50%;background:var(--grad);box-shadow:0 0 16px rgba(0,151,244,.5);flex:0 0 auto}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 
-/* fade-in-up */
+/* ── motion vocabulary (from the reference snippet) ── */
 @keyframes fadeInUp{0%{opacity:0;transform:translateY(30px)}100%{opacity:1;transform:translateY(0)}}
 .fx{opacity:0}
-.fx.on{animation:fadeInUp .8s ease-out forwards}
-@media(prefers-reduced-motion:reduce){.fx{opacity:1}.fx.on{animation:none}.mq-track{animation:none!important}}
-
-/* buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;border-radius:999px;padding:.8rem 1.75rem;font-size:.95rem;font-weight:500;text-decoration:none;cursor:pointer;border:none;font-family:inherit;transition:transform .2s,opacity .2s;white-space:nowrap}
-.btn:hover{transform:translateY(-1px);opacity:.92}
-.btn-pri{background:var(--ink);color:#fff;box-shadow:var(--shadow-pri)}
-.btn-sec{background:#fff;color:var(--ink);box-shadow:var(--shadow-sec)}
-
-/* ───── hero ───── */
-.hero{max-width:440px;margin:0 auto;padding:3rem 1.5rem 0}
-@media(min-width:768px){.hero{padding-top:4rem}}
-.hero .logo{font-size:32px;font-weight:600;color:var(--ink);letter-spacing:-.02em;margin-bottom:1rem}
-@media(min-width:768px){.hero .logo{font-size:40px}}
-@media(min-width:1024px){.hero .logo{font-size:44px}}
-.hero .tagline{font-size:.75rem;color:var(--ink);margin-bottom:.5rem}
-@media(min-width:768px){.hero .tagline{font-size:.875rem}}
-.hero h1{font-size:32px;line-height:1.1;color:var(--ink2);letter-spacing:-.02em;font-weight:400;white-space:nowrap}
-@media(min-width:768px){.hero h1{font-size:40px}}
-@media(min-width:1024px){.hero h1{font-size:44px}}
-.hero .desc{display:flex;flex-direction:column;gap:1.5rem;font-size:.875rem;color:var(--ink);line-height:1.65;margin-top:1.25rem}
-@media(min-width:768px){.hero .desc{font-size:1rem;margin-top:1.5rem}}
-.hero .btns{display:flex;flex-direction:column;gap:.75rem;margin-top:1.25rem}
-@media(min-width:640px){.hero .btns{flex-direction:row;gap:1rem}}
-@media(min-width:768px){.hero .btns{margin-top:1.5rem}}
-
-/* ───── marquee ───── */
-.mq{width:100%;overflow:hidden;margin:4rem 0}
-@media(min-width:768px){.mq{margin:5rem 0 4rem}}
-.mq-track{display:flex;width:max-content;animation:marquee 32s linear infinite}
-@media(max-width:640px){.mq-track{animation-duration:14s}}
+.fx.on{animation:fadeInUp .8s cubic-bezier(.22,.61,.36,1) forwards}
 @keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.tile{height:280px;width:340px;flex:0 0 auto;margin:0 .75rem;border-radius:1rem;box-shadow:var(--shadow-card);background:#fff;border:1px solid rgba(5,26,36,.06);padding:1.5rem;display:flex;flex-direction:column;justify-content:center;gap:.9rem;overflow:hidden}
-@media(min-width:768px){.tile{height:340px;width:400px}}
-.tile.dark{background:var(--ink);border:none}
-.tile .tt{font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:500}
-.tile.dark .tt{color:var(--lite2);opacity:.7}
-/* tile: KPI */
-.kpi{border-left:3px solid #2fb59b;background:#F4FAF9;border-radius:.8rem;padding:.9rem 1.1rem}
-.kpi .k{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.kpi .v{font-size:1.9rem;font-weight:500;color:var(--ink2)}
-.kpi .s{font-size:.72rem;color:var(--muted)}
-/* tile: match */
-.mrow2{display:flex;align-items:center;gap:.6rem;border:1px solid rgba(5,26,36,.12);border-radius:.75rem;padding:.65rem .9rem;font-size:.9rem}
-.mrow2 .seed{font-size:.6rem;background:rgba(5,26,36,.07);border-radius:.35rem;padding:.15rem .4rem;color:var(--muted)}
-.mrow2 .ok{margin-left:auto;color:#1e9e7e;font-weight:500}
-.mrow2 .no{margin-left:auto;color:#c0504a;font-weight:500}
-.mrow2 .adv{margin-left:auto;color:#3b82c4;font-weight:500}
-/* tile: link pill */
-.linkpill{background:var(--ink2);color:var(--lite);border-radius:.75rem;padding:.9rem 1rem;font-size:.72rem;word-break:break-all;line-height:1.6}
-.linkpill b{color:#8ad7c2;font-weight:400}
-/* tile: board rows */
-.brow{display:flex;align-items:center;gap:.7rem;padding:.55rem .2rem;border-bottom:1px solid rgba(5,26,36,.08);font-size:.88rem}
-.brow:last-child{border:none}
-.brow .pos{width:1.2rem;color:var(--muted);font-size:.75rem}
-.brow .pts{margin-left:auto;font-weight:500}
-.brow.me{background:#F4FAF9;border-radius:.5rem;padding-left:.6rem;padding-right:.6rem}
-/* tile: sync log (dark) */
-.logline{font-size:.72rem;color:var(--lite2);opacity:.85;line-height:2}
-.logline b{color:#8ad7c2;font-weight:400}
-/* tile: live chip */
-.livechip{display:inline-flex;align-items:center;gap:.5rem;border:1px solid rgba(5,26,36,.14);border-radius:999px;padding:.55rem 1rem;font-size:.8rem;color:var(--ink2);align-self:flex-start}
-.livechip .dot{width:.5rem;height:.5rem;border-radius:50%;background:#1e9e7e}
+@media(prefers-reduced-motion:reduce){.fx{opacity:1}.fx.on{animation:none}.mqtrack{animation:none!important}}
 
-/* ───── quote ───── */
-.quote-sec{padding:3rem 1.5rem;max-width:42rem;margin:0 auto}
-.quote-sec svg{width:1.5rem;height:1.5rem;color:var(--ink2);margin-bottom:1.2rem}
-.quote-sec .q{font-size:32px;line-height:1.1;color:var(--ink2);letter-spacing:-.02em}
-@media(min-width:768px){.quote-sec .q{font-size:40px}}
-@media(min-width:1024px){.quote-sec .q{font-size:44px}}
-.quote-sec .author{font-style:italic;font-size:.875rem;color:var(--muted);margin-top:1.2rem}
-.quote-sec .logos{display:flex;gap:2.2rem;align-items:baseline;margin-top:2rem;flex-wrap:wrap}
-.quote-sec .logos span{font-size:1.1rem;font-weight:500;color:var(--ink2);letter-spacing:.02em}
-.quote-sec .logos-cap{font-size:.72rem;color:var(--muted);margin-top:.6rem}
-.pimg{width:100%;max-width:20rem;border-radius:1rem;box-shadow:var(--shadow-card);margin-top:2.5rem;background:#fff;border:1px solid rgba(5,26,36,.06);padding:1.2rem;will-change:transform}
+section{position:relative;z-index:1}
 
-/* ───── numbers (pricing shape) ───── */
-.numbers{padding:3rem 1.5rem}
-.numbers .grid{display:grid;grid-template-columns:1fr;gap:2rem;max-width:56rem;margin:0 auto}
-@media(min-width:768px){.numbers .grid{grid-template-columns:1fr 1fr;margin-left:auto}}
-.ncard{border-radius:40px;padding:.75rem 2.5rem 2.5rem}
-.ncard .tt{font-size:22px;font-weight:500;margin-top:2rem}
-.ncard .dd{font-size:.9rem;line-height:1.6;margin-top:.6rem}
-.ncard .price{font-size:2.2rem;font-weight:500;margin-top:1.6rem}
-.ncard .per{font-size:.8rem;margin-top:.1rem}
-.ncard .act{margin-top:1.6rem;display:flex;gap:.7rem;flex-wrap:wrap}
-.ncard.dark{background:var(--ink);color:var(--lite2);box-shadow:inset 0 2px 18px rgba(255,255,255,.06)}
-.ncard.dark .price{color:var(--lite)}
-.ncard.light{background:#fff;box-shadow:var(--shadow-card)}
-.ncard.light .price{color:var(--ink2)}
-.ncard .mini{font-size:.78rem;opacity:.75;margin-top:1rem;line-height:1.6}
+/* buttons (sled .modes / pill style) */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;font-family:inherit;font-size:.9rem;font-weight:600;
+  border-radius:999px;padding:.75rem 1.5rem;cursor:pointer;text-decoration:none;border:1px solid transparent;transition:.16s;white-space:nowrap}
+.btn-pri{color:#fff;background:var(--blue);box-shadow:0 4px 14px rgba(0,151,244,.4)}
+.btn-pri:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn-ghost{color:var(--text);background:var(--hover);border-color:var(--border2)}
+.btn-ghost:hover{background:var(--border)}
 
-/* ───── carousel ───── */
-.car{padding:5rem 0}
-.car .head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;max-width:56rem;margin:0 auto 2.2rem;padding:0 1.5rem}
-@media(min-width:768px){.car .head{margin-left:auto}}
-.car h2{font-size:32px;line-height:1.1;letter-spacing:-.02em;color:var(--ink2);font-weight:400}
-@media(min-width:768px){.car h2{font-size:40px}}
-.car .stars{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--ink2);white-space:nowrap}
-.car .stars svg{width:1.1rem;height:1.1rem;fill:#000}
+/* ── HERO ── */
+.hero{max-width:900px;margin:0 auto;padding:clamp(2.5rem,7vh,5rem) 1.5rem clamp(1rem,3vh,2rem)}
+.hero .brand{display:flex;align-items:center;gap:.7rem;margin-bottom:1.6rem}
+.hero .brand b{font-size:1.05rem;font-weight:700}
+.hero .brand small{display:block;color:var(--muted);font-size:.72rem;font-weight:500;letter-spacing:.04em}
+.hero .tagline{font-size:.8rem;color:var(--muted);letter-spacing:.02em;margin-bottom:.9rem}
+.hero h1{font-size:clamp(2.1rem,6vw,4rem);font-weight:800;line-height:1.02;letter-spacing:-.02em}
+.hero .desc{display:flex;flex-direction:column;gap:1rem;margin-top:1.5rem;max-width:640px;color:var(--text2);font-size:clamp(.98rem,1.5vw,1.12rem);line-height:1.65}
+.hero .desc b{color:#fff;font-weight:600}
+.hero .btns{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.8rem}
+
+/* ── MARQUEE (real dashboard imagery) ── */
+.mq{margin:clamp(2.5rem,6vh,4rem) 0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.mqtrack{display:flex;width:max-content;gap:1rem;animation:marquee 40s linear infinite}
+.mq:hover .mqtrack{animation-play-state:paused}
+.mqtile{flex:0 0 auto;width:400px;height:264px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow);background:var(--panel)}
+.mqtile img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}
+@media(max-width:640px){.mqtile{width:300px;height:200px}.mqtrack{animation-duration:24s}}
+
+/* ── QUOTE + framework ── */
+.quote{max-width:760px;margin:0 auto;padding:clamp(3rem,7vh,5rem) 1.5rem}
+.quote .qm{width:2.2rem;height:2.2rem;color:var(--teal);margin-bottom:1rem}
+.quote .q{font-size:clamp(1.7rem,4vw,2.8rem);font-weight:800;line-height:1.12;letter-spacing:-.02em}
+.quote .author{color:var(--muted);font-size:.9rem;margin-top:1.2rem}
+.fw{display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem;margin-top:2.2rem}
+@media(max-width:640px){.fw{grid-template-columns:1fr 1fr}}
+.fwc{background:var(--glass);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1rem;text-align:center}
+.fwc .l{font-size:1.7rem;font-weight:800;line-height:1}
+.fwc .n{font-weight:700;font-size:.92rem;margin:.35rem 0 .2rem}
+.fwc .d{font-size:.74rem;color:var(--muted);line-height:1.45}
+.fw-cap{text-align:center;color:var(--muted);font-size:.82rem;margin-top:1rem}
+
+/* ── TWO NUMBERS ── */
+.nums{max-width:1000px;margin:0 auto;padding:clamp(2rem,5vh,3rem) 1.5rem}
+.nums .grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+@media(max-width:700px){.nums .grid{grid-template-columns:1fr}}
+.ncard{border-radius:var(--radius);padding:1.6rem 1.8rem;position:relative;overflow:hidden}
+.ncard.pri{background:linear-gradient(140deg,rgba(0,151,244,.2),rgba(0,178,145,.14));border:1px solid rgba(0,178,145,.4)}
+.ncard.sec{background:var(--glass);border:1px solid var(--border)}
+.ncard .t{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.ncard .big{font-size:clamp(2.6rem,7vw,3.6rem);font-weight:800;line-height:1;margin:.5rem 0 .2rem}
+.ncard .per{font-size:.85rem;color:var(--muted)}
+.ncard p{font-size:.92rem;color:var(--text2);line-height:1.6;margin-top:1rem}
+
+/* ── CAROUSEL (the walls) ── */
+.car{padding:clamp(3rem,7vh,5rem) 0}
+.car .head{max-width:1000px;margin:0 auto 2rem;padding:0 1.5rem;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.car h2{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.car .rate{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.car .rate b{color:var(--win-ink)}
 .car-vp{overflow:hidden;padding:0 1.5rem}
-.car-track{display:flex;gap:1.5rem;transition:transform .8s cubic-bezier(.4,0,.2,1);will-change:transform}
-.ccard{flex:0 0 calc(100vw - 48px);max-width:427px;background:#fff;border-radius:32px;box-shadow:var(--shadow-card);padding:2rem 1.5rem;display:flex;flex-direction:column;gap:1.1rem}
-@media(min-width:768px){.ccard{border-radius:40px;padding:2rem 2.5rem 2rem 2.5rem}}
-.ccard .qm{width:1.4rem;height:1.4rem;color:var(--ink2)}
-.ccard .txt{font-size:1rem;color:var(--ink2);line-height:1.6;flex:1}
-.ccard .who{display:flex;align-items:center;gap:.8rem}
-.ccard .av{width:3rem;height:3rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.3rem;background:#F0F6F5}
-.ccard .nm{font-weight:500;font-size:.85rem}
-.ccard .rl{font-size:.78rem;color:var(--muted)}
-.car .ctrl{display:flex;gap:.8rem;justify-content:flex-end;max-width:56rem;margin:1.6rem auto 0;padding:0 1.5rem}
-.car .ctrl button{width:3rem;height:3rem;border-radius:50%;border:1px solid rgba(13,33,44,.2);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s}
-.car .ctrl button:hover{background:#F4F8F9}
-.car .ctrl svg{width:1.2rem;height:1.2rem;color:var(--ink2)}
+.car-track{display:flex;gap:1.2rem;transition:transform .7s cubic-bezier(.4,0,.2,1);will-change:transform}
+.ccard{flex:0 0 min(420px,calc(100vw - 3rem));background:var(--glass);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:1.6rem 1.7rem;display:flex;flex-direction:column;gap:1rem}
+.ccard .em{font-size:1.6rem}
+.ccard .t{font-weight:700;font-size:1.05rem}
+.ccard .b{color:var(--text2);font-size:.92rem;line-height:1.6;flex:1}
+.ccard .lesson{color:var(--win-ink);font-size:.86rem;font-weight:600;border-top:1px solid var(--border);padding-top:.8rem}
+.car .ctrl{max-width:1000px;margin:1.4rem auto 0;padding:0 1.5rem;display:flex;gap:.7rem;justify-content:flex-end}
+.car .ctrl button{width:2.8rem;height:2.8rem;border-radius:50%;border:1px solid var(--border2);background:var(--hover);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.16s}
+.car .ctrl button:hover{background:var(--border)}
+.car .ctrl svg{width:1.1rem;height:1.1rem}
 
-/* ───── acts ───── */
-.acts{max-width:1200px;margin:0 auto;padding:3rem 1.5rem;display:flex;flex-direction:column;gap:4rem}
-@media(min-width:768px){.acts{gap:5rem}}
-.act .meta{margin-left:5rem}
-@media(min-width:768px){.act .meta{margin-left:7rem}}
-.act .nm{font-size:1.5rem;font-weight:600;color:var(--ink)}
-@media(min-width:768px){.act .nm{font-size:1.875rem}}
-.act .ds{font-size:.875rem;color:rgba(5,26,36,.7);margin-top:.3rem;max-width:36rem;line-height:1.6}
-@media(min-width:768px){.act .ds{font-size:1rem}}
-.act .panel{margin-top:1.4rem;border-radius:1rem;box-shadow:var(--shadow-card);border:1px solid rgba(5,26,36,.06);background:#fff;padding:clamp(1.5rem,4vw,3rem)}
-.act .panel.dark{background:var(--ink);border:none}
-.panel .inner{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:.9rem}
+/* ── ACTS (projects) ── */
+.acts{max-width:1080px;margin:0 auto;padding:clamp(3rem,7vh,5rem) 1.5rem;display:flex;flex-direction:column;gap:clamp(3rem,7vh,5rem)}
+.act .meta{margin-left:clamp(1rem,5vw,4.5rem);max-width:640px}
+.act .idx{font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);font-weight:700;margin-bottom:.4rem}
+.act .nm{font-size:clamp(1.5rem,3.4vw,2.2rem);font-weight:800;letter-spacing:-.01em}
+.act .ds{color:var(--text2);font-size:clamp(.95rem,1.5vw,1.08rem);line-height:1.65;margin-top:.5rem}
+.act .frame{margin-top:1.4rem;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow);background:var(--panel)}
+.act .frame img{width:100%;display:block}
+.act .frame.tall{max-height:640px;overflow:hidden}
+.act .cap{margin-top:.7rem;margin-left:clamp(1rem,5vw,4.5rem);font-size:.78rem;color:var(--muted)}
+.act .cap b{color:var(--text2)}
 
-/* ───── partner ───── */
-.partner{padding:3rem 1.5rem}
-.partner .box{max-width:80rem;margin:0 auto;padding:10rem 2rem;border-radius:40px;box-shadow:var(--shadow-sec);text-align:center;position:relative;overflow:hidden}
-.partner h2{font-size:48px;color:var(--ink2);letter-spacing:-.02em;font-weight:400;margin-bottom:3rem;position:relative;z-index:2}
-@media(min-width:768px){.partner h2{font-size:64px}}
-@media(min-width:1024px){.partner h2{font-size:80px}}
+/* ── PARTNER (mouse-trail CTA) ── */
+.partner{padding:clamp(2rem,5vh,3rem) 1.5rem}
+.partner .box{max-width:1080px;margin:0 auto;padding:clamp(5rem,16vh,11rem) 2rem;border-radius:calc(var(--radius) + 8px);
+  text-align:center;position:relative;overflow:hidden;background:var(--glass);border:1px solid var(--border);box-shadow:var(--shadow)}
+.partner h2{font-size:clamp(2.2rem,6vw,4.5rem);font-weight:800;letter-spacing:-.02em;margin-bottom:2rem;position:relative;z-index:2;line-height:1.05}
 .partner .btn{position:relative;z-index:2}
-.partner .btn img{width:2.5rem;height:2.5rem;border-radius:50%;object-fit:cover}
-.spawn{position:absolute;width:120px;border-radius:.7rem;box-shadow:var(--shadow-card);background:#fff;border:1px solid rgba(5,26,36,.08);padding:.6rem .7rem;font-size:.6rem;color:var(--muted);pointer-events:none;transition:opacity 1s,transform 1s;z-index:1;line-height:1.5}
-.spawn b{color:var(--ink2);font-weight:500;font-size:.7rem;display:block}
+.partner .btn img{width:2rem;height:2rem;border-radius:50%;object-fit:cover}
+.spawn{position:absolute;width:150px;height:99px;border-radius:10px;overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--border2);pointer-events:none;transition:opacity 1s,transform 1s;z-index:1}
+.spawn img{width:100%;height:100%;object-fit:cover;object-position:top left}
 
-/* ───── footer ───── */
-footer{max-width:1200px;margin:0 auto;padding:3rem 1.5rem;display:flex;flex-direction:column;gap:2.5rem}
-@media(min-width:768px){footer{flex-direction:row;justify-content:space-between;align-items:flex-start}}
-.fcols{display:flex;gap:4rem;align-items:flex-start}
-.fcols svg{width:1.3rem;height:1.3rem;color:var(--ink)}
-.fcol{display:flex;flex-direction:column;gap:.8rem;font-size:1rem}
-.fcol a{text-decoration:none;transition:opacity .2s}
-.fcol a:hover{opacity:.7}
-.copybar{max-width:1200px;margin:0 auto;padding:1rem 1.5rem 6.5rem;display:flex;justify-content:space-between;font-size:.875rem;color:var(--ink)}
+/* ── FOOTER ── */
+footer{max-width:1080px;margin:0 auto;padding:clamp(2.5rem,6vh,4rem) 1.5rem 1.5rem;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2rem}
+.fcols{display:flex;gap:3rem}
+.fcol{display:flex;flex-direction:column;gap:.7rem;font-size:.95rem}
+.fcol a{text-decoration:none;color:var(--text2);transition:.16s}
+.fcol a:hover{color:#fff}
+.fcol .h{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.copybar{max-width:1080px;margin:0 auto;padding:1rem 1.5rem 7rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;font-size:.82rem;color:var(--muted);border-top:1px solid var(--border)}
 
-/* ───── bottom nav ───── */
-.bnav{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:50;background:#fff;border-radius:999px;padding:.5rem .6rem .5rem 2rem;display:flex;align-items:center;gap:1.4rem;box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 12px 40px rgba(0,0,0,.14),inset 0 2px 8px rgba(255,255,255,.5)}
-.bnav .e{font-size:1.5rem;font-weight:600;color:var(--ink)}
-.bnav .btn{padding:.65rem 1.4rem;font-size:.85rem}
+/* ── fixed bottom nav (sled glass pill) ── */
+.bnav{position:fixed;bottom:1.3rem;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:1rem;
+  padding:.5rem .5rem .5rem 1.3rem;border-radius:999px;background:var(--panel);border:1px solid var(--border2);box-shadow:var(--shadow)}
+.bnav .e{display:flex;align-items:center;gap:.5rem;font-size:.85rem;font-weight:700}
+.bnav .btn{padding:.55rem 1.1rem;font-size:.82rem}
 </style>
 </head>
 <body>
 
 <!-- ═══ HERO ═══ -->
 <header class="hero">
-  <div class="logo serif fx" style="animation-delay:.1s">Eric Lam</div>
-  <p class="tagline mono fx" style="animation-delay:.2s">a build journal — july 2026</p>
-  <h1 class="fx" style="animation-delay:.3s">From a <span class="serif">spreadsheet</span>,<br>to a <span class="serif">platform.</span></h1>
+  <div class="brand fx" style="animation-delay:.05s"><span class="orb"></span><div><b>Eric Lam</b><small>a build journal · July 2026</small></div></div>
+  <p class="tagline fx mono" style="animation-delay:.15s">world cup 2026 · SLED bracket pool</p>
+  <h1 class="fx" style="animation-delay:.25s">From a <span class="g">spreadsheet</span>,<br>to a <span class="g">platform</span>.</h1>
   <div class="desc fx" style="animation-delay:.4s">
-    <p>A leader in my org kicked off a World Cup pool with an Excel attachment. Six days later, he was asking to share what I'd built with the whole org.</p>
-    <p>It became a live app: every bracket scored against real results, syncing itself three times a day, coworkers comparing over share links — no server, no accounts, nobody's name exposed. Running cost: $0, forever.</p>
+    <p>A leader in my org kicked off a World Cup pool with an Excel attachment — fill it in, email it back. Six days later, he was asking to share what I'd built with the whole org.</p>
+    <p>It became a live app: every bracket scored against real results, <b>syncing itself three times a day</b>, coworkers comparing over share links — no server, no accounts, nobody's name exposed. Running cost: <b>$0, forever</b>.</p>
     <p>I'm a Cloud Solution Architect at Microsoft. I help people make progress with AI. This is what it looks like when I point that at myself.</p>
   </div>
-  <div class="btns fx" style="animation-delay:.5s">
+  <div class="btns fx" style="animation-delay:.55s">
     <a class="btn btn-pri" href="https://eriic-builds.github.io/sled-mywcbracket/" target="_blank" rel="noopener">Open the live app</a>
-    <a class="btn btn-sec" href="#acts">See the work</a>
+    <a class="btn btn-ghost" href="#acts">See how it was built</a>
   </div>
 </header>
 
-<!-- ═══ MARQUEE — UI vignettes ═══ -->
-<div class="mq" aria-hidden="true">
-  <div class="mq-track" id="mqtrack"></div>
+<!-- ═══ MARQUEE — real dashboard ═══ -->
+<div class="mq" aria-label="The real dashboard" role="img">
+  <div class="mqtrack" id="mqtrack"></div>
 </div>
 
-<!-- ═══ QUOTE ═══ -->
-<section class="quote-sec">
-  <svg class="fx" style="animation-delay:.1s" viewBox="0 0 24 24" fill="currentColor"><path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z"/></svg>
-  <p class="q fx" style="animation-delay:.2s">The constraint isn't technical skill anymore — it's <span class="serif">knowing what you want to exist.</span></p>
-  <p class="author fx" style="animation-delay:.3s">Eric Lam, somewhere around commit 140</p>
-  <div class="logos fx" style="animation-delay:.4s">
-    <span>Goal</span><span>Context</span><span>Source</span><span>Expectations</span>
+<!-- ═══ QUOTE + framework ═══ -->
+<section class="quote">
+  <svg class="qm fx" style="animation-delay:.05s" viewBox="0 0 24 24" fill="currentColor"><path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z"/></svg>
+  <p class="q fx" style="animation-delay:.15s">The constraint isn't technical skill anymore — it's <span class="g">knowing what you want to exist.</span></p>
+  <p class="author fx" style="animation-delay:.25s">— me, somewhere around commit 140</p>
+  <div class="fw">
+    <div class="fwc fx" style="animation-delay:.30s"><div class="l g">G</div><div class="n">Goal</div><div class="d">the outcome, stated so sharply you'd know if you missed</div></div>
+    <div class="fwc fx" style="animation-delay:.38s"><div class="l g">C</div><div class="n">Context</div><div class="d">constraints, users, history — what's load-bearing</div></div>
+    <div class="fwc fx" style="animation-delay:.46s"><div class="l g">S</div><div class="n">Source</div><div class="d">the ground truth to build from, not vibes</div></div>
+    <div class="fwc fx" style="animation-delay:.54s"><div class="l g">E</div><div class="n">Expectations</div><div class="d">what "done" looks like, verifiably, up front</div></div>
   </div>
-  <p class="logos-cap fx" style="animation-delay:.45s">the four things I write down before any AI writes any code</p>
-
-  <div class="pimg fx" id="pimg" style="animation-delay:.5s">
-    <div style="font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:.8rem">Bracket map · actual path</div>
-    <div class="mrow2" style="margin-bottom:.6rem"><span class="seed">1I</span> France <span class="adv">▲</span></div>
-    <div class="mrow2" style="margin-bottom:.6rem"><span class="seed">2C</span> Morocco <span class="adv">▲</span></div>
-    <div class="mrow2" style="opacity:.55"><span class="seed">M97</span> <i style="font-size:.82rem">Winner — Thu Jul 9</i></div>
-  </div>
+  <p class="fw-cap fx" style="animation-delay:.6s">the four things I write down before any AI writes any code</p>
 </section>
 
-<!-- ═══ THE TWO NUMBERS ═══ -->
-<section class="numbers">
+<!-- ═══ TWO NUMBERS ═══ -->
+<section class="nums">
   <div class="grid">
-    <div class="ncard dark fx" style="animation-delay:.1s">
-      <div class="tt">Running cost</div>
-      <p class="dd">No server. No database. No bills.<br>The architecture is the discount.</p>
-      <div class="price">$0</div>
-      <div class="per">Monthly, forever</div>
-      <p class="mini">A bracket is 31 yes/no picks — small enough to travel inside the share link itself. The URL is the database, and browsers never send that part to any server. Privacy by physics, not policy.</p>
+    <div class="ncard pri fx" style="animation-delay:.1s">
+      <div class="t">Running cost</div>
+      <div class="big g">$0</div>
+      <div class="per">monthly · forever</div>
+      <p>A bracket is 31 yes/no picks — small enough to ride inside the share link itself. The URL is the database, and browsers never send that part to a server. Privacy by physics, not policy.</p>
     </div>
-    <div class="ncard light fx" style="animation-delay:.2s">
-      <div class="tt">Idea → live platform</div>
-      <p class="dd">Designed, built, shipped, hardened.<br>Mid-tournament, in public.</p>
-      <div class="price">6 days</div>
-      <div class="per">~190 commits</div>
-      <p class="mini">Not because the tools did it for me — because they removed everything between the idea and the work. My job was direction, review, and judgment.</p>
+    <div class="ncard sec fx" style="animation-delay:.2s">
+      <div class="t">Idea → live platform</div>
+      <div class="big">6 days</div>
+      <div class="per">~190 commits, in public</div>
+      <p>Not because the tools did it for me — because they removed everything between the idea and the work. My job was direction, review, and judgment.</p>
     </div>
   </div>
 </section>
 
-<!-- ═══ CAROUSEL — field notes ═══ -->
+<!-- ═══ CAROUSEL — the walls ═══ -->
 <section class="car">
   <div class="head fx">
-    <h2>What the <span class="serif">build</span> taught me</h2>
-    <div class="stars">
-      <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.5l7.1-.6z"/></svg>
-      <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.5l7.1-.6z"/></svg>
-      <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.5l7.1-.6z"/></svg>
-      <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.5l7.1-.6z"/></svg>
-      <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.5l7.1-.6z"/></svg>
-      <span>7/7 suites green</span>
-    </div>
+    <h2>What the <span class="g">build</span> taught me</h2>
+    <div class="rate">every wall moved the work forward · <b>7/7 test suites green</b></div>
   </div>
   <div class="car-vp"><div class="car-track" id="cartrack"></div></div>
   <div class="ctrl">
@@ -267,63 +228,47 @@ footer{max-width:1200px;margin:0 auto;padding:3rem 1.5rem;display:flex;flex-dire
   </div>
 </section>
 
-<!-- ═══ THREE ACTS ═══ -->
+<!-- ═══ ACTS — with real screenshots ═══ -->
 <section class="acts" id="acts">
 
-  <div class="act fx">
-    <div class="meta">
-      <div class="nm serif">The Machine</div>
-      <p class="ds">A dashboard that rebuilds itself — live results pulled, committed, and redeployed three times a day, unattended. I closed the laptop; it kept going.</p>
+  <div class="act">
+    <div class="meta fx">
+      <div class="idx">Act one</div>
+      <div class="nm">The machine that <span class="g">builds itself</span></div>
+      <p class="ds">The first goal was small: see my own bracket, live. It became a system — results pulled from FIFA's feed, scored, committed, and redeployed three times a day, unattended. I closed the laptop; it kept going.</p>
     </div>
-    <div class="panel dark">
-      <div class="inner">
-        <p class="logline mono"><b>06:00</b> sync · 2 new finals · Switzerland 0–0 Colombia (4–3 pens)</p>
-        <p class="logline mono"><b>06:00</b> commit "chore: auto-sync World Cup results" → deploy ✓</p>
-        <p class="logline mono"><b>22:00</b> sync · no new finals — refreshed timestamp only</p>
-        <p class="logline mono"><b>01:30</b> sync · 1 new final · Argentina 3–2 Egypt → deploy ✓</p>
-        <p class="logline mono" style="opacity:.5"><b>——</b> on failure: auto-files an issue with the run link. it reports its own outages.</p>
-      </div>
-    </div>
+    <div class="frame fx" style="animation-delay:.12s"><img src="assets/scorebar.jpg" alt="Live scoring bar — 23 of 80 points confirmed, 23/32 settled, auto-synced"></div>
+    <p class="cap fx"><b>Real screen:</b> the live scoring header — it recomputes itself as games finish, no refresh.</p>
   </div>
 
-  <div class="act fx">
-    <div class="meta">
-      <div class="nm serif">The Product</div>
-      <p class="ds">I shared instructions; nobody followed them. The lesson stuck: ship the product, not the instructions. Drop your Excel — your dashboard appears. Nothing leaves your browser.</p>
+  <div class="act">
+    <div class="meta fx">
+      <div class="idx">Act two</div>
+      <div class="nm">Ship the product, <span class="g">not the instructions</span></div>
+      <p class="ds">I shared a build kit so others could recreate my dashboard. Nobody followed the steps — of course they didn't. The reframe stuck: drop your Excel, your dashboard just appears. Nothing leaves your browser.</p>
     </div>
-    <div class="panel">
-      <div class="inner">
-        <div style="border:2px dashed rgba(5,26,36,.2);border-radius:1rem;padding:2.2rem;text-align:center;color:var(--muted);font-size:.9rem">⬆ drop your <b style="color:var(--ink2)">.xlsx</b> here</div>
-        <div class="kpi"><div class="k">Proof it's right</div><div class="s" style="font-size:.85rem;margin-top:.3rem">The browser engine's output is <b>byte-identical</b> to the original generator's — verified by a golden test on every push. Not "looks right." Identical.</div></div>
-      </div>
-    </div>
+    <div class="frame fx" style="animation-delay:.12s"><img src="assets/landing.jpg" alt="The app landing page — upload your Excel, build a bracket, or see a demo"></div>
+    <p class="cap fx"><b>Real screen:</b> the entry point — upload, build, or demo. Everything runs client-side.</p>
   </div>
 
-  <div class="act fx">
-    <div class="meta">
-      <div class="nm serif">The Platform</div>
-      <p class="ds">Brackets are a social game. The share link carries the bracket itself — open it, tap once, you're on each other's leaderboard. No accounts. Nothing uploaded, ever.</p>
+  <div class="act">
+    <div class="meta fx">
+      <div class="idx">Act three</div>
+      <div class="nm">The <span class="g">social</span> layer, zero backend</div>
+      <p class="ds">Brackets are a social game. The share link carries the whole bracket — open it, tap once, you're on each other's leaderboard. No accounts, nothing uploaded. Below is the real bracket map: your predicted path, with reality overlaid in blue where the tournament diverged.</p>
     </div>
-    <div class="panel">
-      <div class="inner">
-        <div class="linkpill mono">…github.io/…/<b>#b=eyJ2IjoxLCJiIjoiMDEwMTEwMDEw…</b> &nbsp;← this <i>is</i> the bracket</div>
-        <div>
-          <div class="brow"><span class="pos">1</span> Maria K. <span class="pts">41 pts</span></div>
-          <div class="brow me"><span class="pos">2</span> You <span class="pts">38 pts</span></div>
-          <div class="brow"><span class="pos">3</span> E.L. <span class="pts">33 pts</span></div>
-        </div>
-      </div>
-    </div>
+    <div class="frame tall fx" style="animation-delay:.12s"><img src="assets/bracket_full.jpg" alt="The bracket map — full knockout tree with actual results overlaid, England's gold champion run"></div>
+    <p class="cap fx"><b>Real screen:</b> the bracket map, "actual path" view — ✓ hit, ✕ miss, ▲ who actually went through, gold = champion still alive.</p>
   </div>
 
 </section>
 
-<!-- ═══ PARTNER ═══ -->
+<!-- ═══ PARTNER — mouse trail ═══ -->
 <section class="partner">
   <div class="box fx" id="pbox">
-    <h2 class="serif">Set a vision. Build.</h2>
+    <h2>Set a vision.<br><span class="g">Build.</span></h2>
     <a class="btn btn-pri" href="https://github.com/eriic-builds" target="_blank" rel="noopener">
-      <img src="https://github.com/eriic-builds.png" alt="" width="40" height="40">
+      <img src="https://github.com/eriic-builds.png" alt="">
       Chat with Eric
     </a>
   </div>
@@ -331,118 +276,75 @@ footer{max-width:1200px;margin:0 auto;padding:3rem 1.5rem;display:flex;flex-dire
 
 <!-- ═══ FOOTER ═══ -->
 <footer>
-  <a class="btn btn-pri" href="https://eriic-builds.github.io/sled-mywcbracket/" target="_blank" rel="noopener">Open the live app</a>
-  <div class="fcols">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M7 7h10v10"/></svg>
-    <div class="fcol">
-      <a href="#acts">The work</a>
-      <a href="https://eriic-builds.github.io/sled-mywcbracket/" target="_blank" rel="noopener">The app</a>
-    </div>
-    <div class="fcol">
-      <a href="https://github.com/eriic-builds" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://www.linkedin.com" target="_blank" rel="noopener">LinkedIn</a>
-    </div>
+  <a class="btn btn-pri fx" href="https://eriic-builds.github.io/sled-mywcbracket/" target="_blank" rel="noopener">Open the live app</a>
+  <div class="fcols fx" style="animation-delay:.1s">
+    <div class="fcol"><span class="h">The work</span><a href="#acts">How it was built</a><a href="https://eriic-builds.github.io/sled-mywcbracket/" target="_blank" rel="noopener">The live app</a></div>
+    <div class="fcol"><span class="h">Elsewhere</span><a href="https://github.com/eriic-builds" target="_blank" rel="noopener">GitHub</a><a href="https://www.linkedin.com" target="_blank" rel="noopener">LinkedIn</a></div>
   </div>
 </footer>
-
 <div class="copybar">
   <span>Eric Lam — built in six days, July 2026</span>
-  <span>mostly from the CLI</span>
+  <span class="mono">mostly from the CLI</span>
 </div>
 
 <!-- ═══ BOTTOM NAV ═══ -->
 <div class="bnav">
-  <span class="e serif">E</span>
+  <span class="e"><span class="orb" style="width:20px;height:20px"></span>WC26</span>
   <a class="btn btn-pri" href="https://eriic-builds.github.io/sled-mywcbracket/" target="_blank" rel="noopener">Open the app</a>
 </div>
 
 <script>
-/* fade-in on view */
+/* fade-in-up on view (IntersectionObserver, threshold .1, once) */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target)}}),{threshold:.1});
 document.querySelectorAll('.fx').forEach(el=>io.observe(el));
 
-/* marquee tiles (UI vignettes, duplicated for the loop) */
-const TILES=[
- `<div class="tt">Live standing</div>
-  <div class="kpi"><div class="k">Confirmed points</div><div class="v">38<span style="font-size:.9rem;color:var(--muted)"> /80</span></div><div class="s">12 of 16 R32 picks right</div></div>
-  <div class="kpi" style="border-color:#3b82c4;background:#F3F8FC"><div class="k">Max attainable</div><div class="v">71</div><div class="s">if your path holds</div></div>`,
- `<div class="tt">Your pick — through</div>
-  <div class="mrow2"><span class="seed">1H</span> Spain <span class="ok">✓</span></div>
-  <div class="mrow2"><span class="seed">2J</span> Austria <span class="no">✕</span></div>
-  <div class="mrow2"><span class="seed">1I</span> France <span class="adv">▲</span></div>`,
- `<div class="tt dark">Share link</div>
-  <div class="linkpill mono">…/#b=<b>eyJ2IjoxLCJiIjoiMDEwMTEwMDEwMTEwMTAx…</b></div>
-  <div class="logline mono" style="color:var(--muted);opacity:1">the whole bracket, inside the URL.<br>browsers never send this part to a server.</div>`,
- `<div class="tt">Leaderboard</div>
-  <div><div class="brow"><span class="pos">1</span> Maria K.<span class="pts">41</span></div>
-  <div class="brow me"><span class="pos">2</span> You<span class="pts">38</span></div>
-  <div class="brow"><span class="pos">3</span> E.L.<span class="pts">33</span></div>
-  <div class="brow"><span class="pos">4</span> Sam<span class="pts">29</span></div></div>`,
- `<div class="tt">Results, your time</div>
-  <div class="livechip"><span class="dot"></span>Live · updated 4:01 PM PDT</div>
-  <div class="mrow2" style="font-size:.85rem">France vs Morocco <span style="margin-left:auto;color:var(--muted);font-size:.75rem">Thu · 1:00 PM PDT</span></div>
-  <div class="mrow2" style="font-size:.85rem">Spain vs Belgium <span style="margin-left:auto;color:var(--muted);font-size:.75rem">Fri · 12:00 PM PDT</span></div>`,
- `<div class="tt">Quality gate</div>
-  <div class="kpi" style="border-color:#1e9e7e"><div class="k">golden test</div><div class="s" style="font-size:.85rem;margin-top:.2rem">browser output <b>byte-identical</b> to the original engine</div></div>
-  <div class="kpi" style="border-color:#1e9e7e"><div class="k">fuzz test</div><div class="s" style="font-size:.85rem;margin-top:.2rem">500 random brackets round-trip the share link, exactly</div></div>`,
+/* marquee — real dashboard images, duplicated for a seamless loop */
+const IMGS=[
+ ["assets/hero.jpg","the live overview — Backing England, still in it"],
+ ["assets/kpis.jpg","six live signals: confirmed, attainable, champion"],
+ ["assets/bracket_tile.jpg","the bracket map, marked up"],
+ ["assets/landing.jpg","drop your Excel, or build a bracket"],
+ ["assets/scorebar.jpg","live scoring, auto-synced 3× a day"],
+ ["assets/viewerbar.jpg","the social loop — add to my leaderboard"],
 ];
-const track=document.getElementById('mqtrack');
-function tileHTML(inner,i){const dark=inner.includes('tt dark');return `<div class="tile${dark?' dark':''}">${inner}</div>`}
-track.innerHTML=[...TILES,...TILES].map(tileHTML).join('');
+const mt=document.getElementById('mqtrack');
+mt.innerHTML=[...IMGS,...IMGS].map(([src,alt])=>`<div class="mqtile"><img src="${src}" alt="${alt}" loading="lazy"></div>`).join('');
 
-/* quote parallax */
-const pimg=document.getElementById('pimg');let pT=false;
-function ppar(){const r=pimg.getBoundingClientRect();const p=(innerHeight-r.top)/(innerHeight+r.height);pimg.style.transform=`translateY(${(p-.5)*-60}px)`;pT=false}
-addEventListener('scroll',()=>{if(!pT){pT=true;requestAnimationFrame(ppar)}},{passive:true});ppar();
-
-/* field-notes carousel */
-const NOTES=[
- ["🧱","The deploy that wouldn't","The workflow could configure the site but not create it — a token-permission subtlety no tutorial mentions. One manual call unblocked six days of deploys.","Wall 01 · suspect the token before the code"],
- ["🤖","My own bot pushed against me","Mid-session, the sync committed fresh results and my push bounced. Rebase, re-test, go.","Wall 02 · you have a robot coworker now"],
- ["⏳","Tests that were countdowns","The golden test read live data that changes three times a day. Passing today, failing tomorrow — by design. I froze the inputs.","Wall 03 · a test on moving data is a scheduled outage"],
- ["🫥","The demo ate user edits","Opening the demo silently wiped what-if edits. Unit tests missed it; one real click-through caught it.","Wall 04 · test the walk, not just the functions"],
- ["🔍","The screenshot lied","A screenshot showed the app broken; the DOM said fine. The screenshot was stale — I overruled the convincing evidence with the reliable evidence.","Wall 05 · how you review AI, in one sentence"],
+/* carousel — the walls (auto-advance, pause on hover) */
+const WALLS=[
+ ["🧱","The deploy that wouldn't","The workflow could configure a GitHub Pages site but not create one — a token-permission subtlety no tutorial mentions.","Lesson · suspect the token before the code"],
+ ["🤖","My own bot pushed against me","Mid-session the results sync committed fresh data and my push bounced. Rebase, re-test, go.","Lesson · you have a robot coworker now"],
+ ["⏳","Tests that were countdowns","The golden test read live data that changes 3× a day — passing today, failing tomorrow by design. I froze the inputs.","Lesson · a test on moving data is a scheduled outage"],
+ ["🫥","The demo ate user edits","Opening the demo silently wiped what-if edits. Unit tests missed it; one real click-through caught it.","Lesson · test the walk, not just the functions"],
+ ["🔍","The screenshot lied","A screenshot showed the app broken; the DOM said fine. It was stale — I overruled the convincing evidence with the reliable evidence.","Lesson · that's how you review AI"],
 ];
 const ct=document.getElementById('cartrack');
-ct.innerHTML=[...NOTES,...NOTES,...NOTES].map(([em,t,txt,tag])=>`<div class="ccard">
-  <svg class="qm" viewBox="0 0 24 24" fill="currentColor"><path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z"/></svg>
-  <p class="txt"><b style="font-weight:500">${t}.</b> ${txt}</p>
-  <div class="who"><div class="av">${em}</div><div><div class="nm">${tag.split('·')[0].trim()}</div><div class="rl">→ ${tag.split('·')[1].trim()}</div></div></div>
-</div>`).join('');
-let ci=NOTES.length,cW=0,timer=null,hov=false;
-function cmeasure(){const c=ct.children[0];cW=c.getBoundingClientRect().width+24}
-function cgo(anim=true){ct.style.transition=anim?'transform .8s cubic-bezier(.4,0,.2,1)':'none';ct.style.transform=`translateX(${-ci*cW}px)`}
-function cnext(){ci++;cgo();if(ci>=NOTES.length*2){setTimeout(()=>{ci-=NOTES.length;cgo(false)},820)}}
-function cprev(){ci--;cgo();if(ci<NOTES.length){setTimeout(()=>{ci+=NOTES.length;cgo(false)},820)}}
-document.getElementById('cnext').onclick=cnext;
-document.getElementById('cprev').onclick=cprev;
+ct.innerHTML=[...WALLS,...WALLS,...WALLS].map(([em,t,b,l])=>`<div class="ccard"><div class="em">${em}</div><div class="t">${t}</div><div class="b">${b}</div><div class="lesson">${l}</div></div>`).join('');
+let ci=WALLS.length,cW=0,hov=false;
 const carEl=document.querySelector('.car');
+function cmeasure(){cW=ct.children[0].getBoundingClientRect().width+ (parseFloat(getComputedStyle(ct).gap)||19.2)}
+function cgo(anim=true){ct.style.transition=anim?'transform .7s cubic-bezier(.4,0,.2,1)':'none';ct.style.transform=`translateX(${-ci*cW}px)`}
+function cnext(){ci++;cgo();if(ci>=WALLS.length*2)setTimeout(()=>{ci-=WALLS.length;cgo(false)},720)}
+function cprev(){ci--;cgo();if(ci<WALLS.length)setTimeout(()=>{ci+=WALLS.length;cgo(false)},720)}
+document.getElementById('cnext').onclick=cnext;document.getElementById('cprev').onclick=cprev;
 carEl.addEventListener('mouseenter',()=>hov=true);carEl.addEventListener('mouseleave',()=>hov=false);
-timer=setInterval(()=>{if(!hov)cnext()},3000);
-addEventListener('resize',()=>{cmeasure();cgo(false)});
-cmeasure();cgo(false);
+setInterval(()=>{if(!hov)cnext()},3200);
+addEventListener('resize',()=>{cmeasure();cgo(false)});cmeasure();cgo(false);
 
-/* partner mouse-trail — spawns tiny UI chips */
-const SPAWNS=[
- '<b>38 / 80</b>confirmed points',
- '<b>#b=eyJ2Ijox…</b>the link is the bracket',
- '<b>▲ France</b>actual path',
- '<b>✓ deploy</b>auto-sync 06:00',
- '<b>7/7 green</b>every push',
- '<b>$0</b>forever',
-];
-const box=document.getElementById('pbox');let last=0;
+/* partner — mouse trail spawning real UI thumbnails */
+const box=document.getElementById('pbox');let last=0,mi=0;
+const TRAIL=IMGS.map(i=>i[0]);
 if(matchMedia('(pointer:fine)').matches && !matchMedia('(prefers-reduced-motion:reduce)').matches){
   box.addEventListener('mousemove',e=>{
-    const now=Date.now();if(now-last<80)return;last=now;
+    const now=Date.now();if(now-last<90)return;last=now;
     const r=box.getBoundingClientRect();
     const d=document.createElement('div');d.className='spawn';
-    d.innerHTML=SPAWNS[Math.floor(Math.random()*SPAWNS.length)];
-    const rot=(Math.random()*20-10).toFixed(1);
-    d.style.left=(e.clientX-r.left-60)+'px';d.style.top=(e.clientY-r.top-24)+'px';
+    d.innerHTML=`<img src="${TRAIL[mi++%TRAIL.length]}" alt="">`;
+    const rot=(Math.random()*16-8).toFixed(1);
+    d.style.left=(e.clientX-r.left-75)+'px';d.style.top=(e.clientY-r.top-49)+'px';
     d.style.transform=`rotate(${rot}deg) scale(1)`;d.style.opacity='1';
     box.appendChild(d);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{d.style.opacity='0';d.style.transform=`rotate(${rot}deg) scale(.6)`}));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{d.style.opacity='0';d.style.transform=`rotate(${rot}deg) scale(.55)`}));
     setTimeout(()=>d.remove(),1050);
   });
 }
